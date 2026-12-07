@@ -1,0 +1,31 @@
+
+{
+  "normal_assignment": {
+    "customer_name": "Customer A",
+    "issue_type": "AC",
+    "zip_code": "500032",
+    "scheduled_start": "2026-12-15T10:00:00",
+    "scheduled_end": "2026-12-15T11:00:00"
+  },
+  "no_matching_technician": {
+    "customer_name": "Customer B",
+    "issue_type": "AC",
+    "zip_code": "999999",
+    "scheduled_start": "2026-12-15T12:00:00",
+    "scheduled_end": "2026-12-15T13:00:00"
+  },
+  "duplicate_request": {
+    "customer_name": "Customer A",
+    "issue_type": "AC",
+    "zip_code": "500032",
+    "scheduled_start": "2026-12-15T10:00:00",
+    "scheduled_end": "2026-12-15T11:00:00"
+  },
+  "overlapping_booking": {
+    "customer_name": "Customer C",
+    "issue_type": "AC",
+    "zip_code": "500032",
+    "scheduled_start": "2026-12-15T10:30:00",
+    "scheduled_end": "2026-12-15T11:30:00"
+  }
+}
