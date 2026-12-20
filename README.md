@@ -1,37 +1,31 @@
 # Smart Field Dispatch Router
 
-A Python-based dispatch system for an appliance repair service. It receives repair requests, identifies suitable technicians based on skills and simulated ZIP-code proximity, checks scheduling conflicts, and either assigns a technician or escalates the request to a manager.
+A full-stack field service dispatch application that automatically assigns repair jobs to suitable technicians based on their skills, availability, proximity score, and scheduling conflicts.
 
-## Problem Statement
+## Project Overview
 
-The existing workflow relies on a manager manually reviewing approximately 50 incoming repair requests per day and assigning jobs to 10 technicians using spreadsheets and calendars.
+Smart Field Dispatch Router helps manage appliance repair requests by matching customers with available technicians. It provides automatic assignment, technician matching, manager alerts, and reconciliation reports through a web dashboard.
 
-This project demonstrates how that workflow can be supported by an automated dispatch API with persistent SQL records and clear exception handling.
+## Key Features
 
-## Features
-
-- Receive appliance repair requests through a REST API.
-- Maintain technician profiles, skills, ZIP codes, and availability.
-- Match technicians based on required skills.
-- Rank eligible technicians by simulated ZIP-code proximity.
-- Use technician ID as a tie-breaker when proximity scores are equal.
-- Prevent overlapping assignments for the same technician.
-- Save jobs as `UNASSIGNED` and create manager alerts when no technician qualifies.
-- Detect duplicate requests and link them to the original job.
-- Record every incoming request in an incoming request ledger.
-- Generate a reconciliation report for assigned, unassigned, and duplicate requests.
+- **Repair Request Management:** Create repair requests for AC, refrigerator, washing machine, and microwave services.
+- **Automatic Technician Assignment:** Matches technicians based on skills, availability, and proximity ranking.
+- **Technician Matching:** Recommends suitable technicians using customer ZIP codes.
+- **Conflict Detection:** Checks technician scheduling conflicts before assigning a job.
+- **Duplicate Request Detection:** Identifies repeated requests to avoid storing duplicate jobs.
+- **Manager Alerts:** Records alerts for requests that cannot be assigned.
+- **Assignment Tracking:** Displays recorded technician assignments.
+- **Reconciliation Reports:** Summarizes incoming requests, assignments, and unassigned requests.
 
 ## Technology Stack
 
-| Technology | Purpose |
+| Component | Technology |
 |---|---|
-| Python | Application logic |
-| FastAPI | REST API |
-| Pydantic | Request validation |
-| SQLite | Persistent SQL database |
-| Pytest | Automated testing |
-| FastAPI TestClient | API testing |
-| VS Code | Development environment |
+| Frontend | React, Vite, JavaScript |
+| Backend | Python, FastAPI |
+| Database | SQLite |
+| API Testing | FastAPI Swagger UI |
+| Backend Server | Uvicorn |
 
 ## Project Structure
 
@@ -39,258 +33,106 @@ This project demonstrates how that workflow can be supported by an automated dis
 smart-field-dispatch-router/
 │
 ├── app/
-│   ├── __init__.py
+│   ├── main.py
 │   ├── database.py
-│   ├── dispatcher.py
-│   └── main.py
+│   └── dispatcher.py
+│
+├── sql/
+│   └── schema.sql
 │
 ├── tests/
 │   └── test_dispatch.py
 │
-├── docs/
-│
-├── .gitignore
-├── requirements.txt
-└── README.md
+├── dispatch.db
+├── README.md
+└── smart-field-dispatch-frontend/
+    ├── src/
+    │   ├── App.jsx
+    │   ├── main.jsx
+    │   └── styles.css
+    ├── index.html
+    ├── package.json
+    └── vite.config.js
 ```
 
-## Setup Instructions
+## Backend Setup
 
-### 1. Clone the repository
-
-```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-cd smart-field-dispatch-router
-```
-
-### 2. Create a virtual environment
-
-```bash
-python -m venv .venv
-```
-
-Activate it on Windows:
+1. Open the backend project folder in VS Code.
+2. Activate the virtual environment:
 
 ```powershell
-.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 ```
 
-### 3. Install dependencies
+3. Initialize the database and insert the sample technician records:
 
-```bash
-pip install -r requirements.txt
+```powershell
+python -c "from app.database import init_db, seed_technicians; init_db(); seed_technicians()"
 ```
 
-### 4. Initialize the database
+4. Start the FastAPI server:
 
-```bash
-python -m app.database
+```powershell
+python -m uvicorn app.main:app --reload
 ```
 
-This creates the required database tables and inserts 10 mock technicians.
+Backend URL: `http://127.0.0.1:8000`
 
-### 5. Start the API
+API documentation: `http://127.0.0.1:8000/docs`
 
-```bash
-uvicorn app.main:app --reload
+## Frontend Setup
+
+Open a second terminal and navigate to the frontend folder containing `package.json`.
+
+Install dependencies:
+
+```powershell
+npm install
 ```
 
-Open the interactive API documentation:
+Start the development server:
 
-http://127.0.0.1:8000/docs
+```powershell
+npm run dev
+```
 
-## API Endpoints
+Open the local URL displayed by Vite, usually `http://localhost:5173`.
+
+## Main API Endpoints
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/` | API health message |
-| POST | `/jobs` | Receive and dispatch a repair request |
+| GET | `/` | Check API status |
+| POST | `/jobs` | Create and dispatch a repair request |
 | GET | `/jobs/{job_id}` | Retrieve a job |
-| GET | `/technicians/match` | Find eligible technicians |
-| GET | `/manager/alerts` | View open manager alerts |
-| GET | `/assignments` | View technician assignments |
-| GET | `/reports/reconciliation` | View incoming request outcomes |
-
-## Sample Request
-
-`POST /jobs`
-
-```json
-{
-  "customer_name": "Customer A",
-  "issue_type": "AC",
-  "zip_code": "500032",
-  "scheduled_start": "2026-12-12T10:00:00",
-  "scheduled_end": "2026-12-12T11:00:00"
-}
-```
-
-Supported issue types:
-
-- AC
-- REFRIGERATOR
-- WASHING_MACHINE
-- MICROWAVE
+| GET | `/technicians/match` | Find matching technicians |
+| GET | `/assignments` | View assignments |
+| GET | `/manager/alerts` | View manager alerts |
+| GET | `/reports/reconciliation` | View reconciliation report |
 
 ## Dispatch Logic
 
-1. Receive and validate the incoming request.
-2. Check whether an identical request already exists.
-3. If duplicate, record it in the incoming request ledger and link it to the original job.
-4. Otherwise, create a new job.
-5. Find technicians who have the required skill and are marked available.
-6. Calculate simulated proximity scores and rank candidates.
-7. Check existing assignments for overlapping time slots.
-8. Assign the first eligible technician.
-9. If no technician qualifies, mark the job `UNASSIGNED` and create a manager alert.
-10. Record the final request outcome in the incoming request ledger.
+1. Receive and validate the repair request.
+2. Check whether the request is a duplicate.
+3. Find technicians with the required skill who are available.
+4. Rank matching technicians using the ZIP-code proximity score.
+5. Check scheduling conflicts.
+6. Assign the first suitable technician.
+7. If no suitable technician is available, mark the job unassigned and create a manager alert.
+8. Record the request outcome for reconciliation.
 
-### Tie-break Rule
+## Important Implementation Note
 
-Technicians are sorted by:
+The project uses sample technician data and mock ZIP-code coordinates for proximity ranking. The proximity score is a demonstration mechanism and does not represent real GPS distance or live geographic routing.
 
-1. Lowest proximity score.
-2. Lowest technician ID when proximity scores are equal.
+## Future Improvements
 
-### Proximity Assumption
+- Integrate real maps and geographic distance calculations.
+- Add user authentication and role-based access.
+- Support live technician availability updates.
+- Add notifications for technicians and managers.
+- Deploy the application to a cloud platform.
 
-The ZIP-code coordinate mapping is simulated mock data. Euclidean distance is used for ranking candidates. It does not represent actual road distance, travel time, or live technician location.
+## Conclusion
 
-A production implementation could integrate a geocoding and routing service.
-
-## Database Design
-
-The SQLite database contains the following tables:
-
-| Table | Purpose |
-|---|---|
-| `technicians` | Technician profiles and availability |
-| `technician_skills` | Technician-to-skill mapping |
-| `jobs` | Repair job records and statuses |
-| `assignments` | Technician-to-job assignments |
-| `manager_alerts` | Jobs requiring manager intervention |
-| `incoming_requests` | Ledger of all incoming requests and outcomes |
-
-The `incoming_requests` table records `ASSIGNED`, `UNASSIGNED`, and `DUPLICATE` outcomes. Duplicate entries reference the original job instead of creating another job.
-
-## Reconciliation
-
-The endpoint `/reports/reconciliation` reports:
-
-- Total incoming requests.
-- Assigned requests.
-- Unassigned requests.
-- Stored duplicate requests.
-- Total reconciled requests.
-- Reconciliation status.
-
-A request is considered reconciled when it has one of the three recorded final outcomes.
-
-## Running Automated Tests
-
-Run:
-
-```bash
-python -m pytest -v
-```
-
-The current test suite contains six tests covering:
-
-1. Successful technician assignment.
-2. No matching technician.
-3. Manager alert creation.
-4. Prevention of overlapping assignments.
-5. Duplicate request detection.
-6. Duplicate request logging and original-job linking.
-
-Latest local test result: **6 passed**.
-
-## Limitations and Assumptions
-
-- All technician and customer information is mock data.
-- ZIP-code coordinates are simulated.
-- Technician availability is represented by a Boolean field; actual calendar synchronization is not implemented.
-- Scheduling conflict checks use existing assignment time intervals.
-- The system is a demonstration prototype, not a production dispatch platform.
-
----
-
-# Engineering & AI Log
-
-## 1. Tools Used and Their Purpose
-
-| Tool | How it was used |
-|---|---|
-| Python | Implementing dispatch and database logic |
-| FastAPI | Building API endpoints |
-| SQLite | Storing technicians, jobs, assignments, alerts, and request outcomes |
-| Pytest | Testing dispatch scenarios |
-| VS Code | Writing and debugging code |
-| ChatGPT | Assisting with implementation planning, code suggestions, debugging, and test design |
-
-## 2. AI-Generated Contributions
-
-AI assistance was used for:
-
-- Planning the database schema and API structure.
-- Drafting technician matching and dispatch logic.
-- Suggesting transaction handling for competing requests.
-- Designing duplicate detection and request reconciliation.
-- Generating test scenarios for normal and exceptional cases.
-- Debugging Python indentation and control-flow errors.
-- Preparing documentation and test explanations.
-
-All generated code was reviewed, integrated, and tested in the local project.
-
-## 3. AI-Generated Approach Rejected or Revised
-
-An initial AI-generated reconciliation approach counted jobs by status and hardcoded the duplicate request count to zero.
-
-This was not sufficient because duplicate requests were returned to the caller but were not independently persisted. It could not demonstrate that every incoming request had a recorded outcome.
-
-The approach was revised by introducing an `incoming_requests` table. Every incoming request is now logged, and duplicate requests link to their original job.
-
-## 4. Design Decision and Alternatives
-
-**Decision:** Store technician skills in a separate `technician_skills` table instead of storing multiple skills in a single text field.
-
-**Reason:** A separate table supports normalized data, simpler skill matching, and easier future extension.
-
-**Alternative considered:** Store skills as comma-separated text in the technicians table. This would make filtering and maintaining individual skills less reliable.
-
-**Decision:** Use SQLite transactions with `BEGIN IMMEDIATE` for dispatch operations.
-
-**Reason:** This serializes competing database writes and helps prevent two requests from claiming the same technician for overlapping bookings.
-
-**Alternative considered:** Use a production database with stronger concurrent transaction support, such as PostgreSQL.
-
-## 5. Hardest Bug and How It Was Verified
-
-**Bug:** A duplicate-handling block had incorrect indentation. The duplicate response was returned even when no duplicate existed, causing:
-
-```text
-'NoneType' object is not subscriptable
-```
-
-There was also an indentation issue that prevented assigned requests from being recorded in the incoming request ledger.
-
-**Fix:** Corrected the conditional block and moved request logging outside the assigned/unassigned branch so both outcomes are recorded.
-
-**Verification:**
-
-- Submitted a normal request and confirmed `ASSIGNED`.
-- Submitted a no-match request and confirmed `UNASSIGNED`.
-- Resubmitted an identical request and confirmed `DUPLICATE`.
-- Verified that both original and duplicate requests were logged.
-- Verified that the duplicate referenced the original job and did not create another job.
-- Added an automated test for duplicate logging and original-job linking.
-
-Latest automated test result: **6 passed**.
-
----
-
-## Project Status
-
-This project is a working prototype demonstrating automated technician matching, scheduling conflict checks, manager escalation, duplicate detection, SQL persistence, and request reconciliation.
-
-All demonstration customer and technician records are mock data.
+Smart Field Dispatch Router demonstrates how a full-stack application can automate field service job allocation, reduce manual dispatch effort, identify scheduling conflicts, and provide visibility through assignment tracking and reporting.
