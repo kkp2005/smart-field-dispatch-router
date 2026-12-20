@@ -1,18 +1,36 @@
+import os
 from app.dispatcher import find_technicians, dispatch_job
 from datetime import datetime
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
-from app.database import init_db, get_connection
+from app.database import init_db, seed_technicians, get_connection
 
 app = FastAPI(
     title="Smart Field Dispatch Router",
     description="API for receiving appliance repair requests",
     version="1.0.0"
 )
+# Allow the frontend to communicate with the backend
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "FRONTEND_URL",
+        "http://localhost:5173"
+    ).split(",")
+    if origin.strip()
+]
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Accepted appliance repair categories
 IssueType = Literal[
@@ -46,6 +64,7 @@ class JobRequest(BaseModel):
 @app.on_event("startup")
 def startup_event():
     init_db()
+    seed_technicians()
 
 
 # Welcome endpoint
